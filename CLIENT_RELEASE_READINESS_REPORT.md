@@ -1,0 +1,50 @@
+# Campus Store ERP — client release decision
+
+**NOT READY FOR LIVE DATA — READY FOR STAGING DEPLOY (MONGODB ATLAS + VERCEL OR RENDER)**
+
+All identified code defects are fixed, the project has been migrated off `@payloadcms/figma` to standalone **Payload 4 (`4.0.0-beta.12`) + `@payloadcms/db-mongodb` + Next.js 16**, and `payload build`, TypeScript validation, import map generation, type generation, and all 35 unit/regression tests pass. Staging/managed-DB operational acceptance (MongoDB concurrency, 6-role E2E, printing samples, backup/restore) still must be run against a staging database before live school transactions. See [DEPLOY.md](./DEPLOY.md).
+
+## Latest defect remediation
+
+- **Balance sheet (`src/lib/billing.ts`):** Removed double-counted `get('Store credit')` from `balance['Uninvoiced receipts']` so asset lines sum to `Total assets`, liability lines sum to `Total liabilities`, and `Total liabilities + equity === Total assets`. Added full reconciliation assertions.
+- **Archived products (`src/lib/billing.ts`, `src/lib/counter-service.ts`, `src/collections/Store.ts`):** Loaded ledger-referenced archived items/variants (including under archived parents) with `active: false` so pending receipts, transfers, returns, refunds, and counts stay operable, while blocking new sales, stock additions, orders, kits, and outbound transfers on archived items. Added archival guards blocking archival while active child variants, counter stock, storage stock, pending/in-transit transfers, open PO lines, or uninvoiced receipts exist. Fixed populated-object relation comparison in `Store.ts`.
+- **Ledger performance & pagination (`src/lib/billing.ts`, `src/lib/counter-service.ts`, `src/app/(frontend)/counter.tsx`, `operations.tsx`, `store-api/[resource]/route.ts`):** Introduced `LedgerState` with indexed sets (`paymentRefs`, `vendorInvoices`, `kitNames`), incremental warehouse tracking, and `applyLedgerEntry` / `finalizeLedgerState` to eliminate redundant `project()`/`warehouses()` replays. Switched reads to 500-row batches with a head/count-verified delta cache (writes still perform a fresh sequence-checked scan and single build plus O(1) incremental validation). Added server-side pagination (`historyMeta`, `billsMeta`, `movementMeta`), `openDocs`, `kits`, `warehouses`, `inTransit`, `dashboard`, RBAC-scoped `reports` (preventing P&L/balance-sheet leakage to non-finance roles), and `?export=csv` for full filtered register export. Added anti-flash `dataView === view` guard on view transitions.
+- **Relation dropdowns (`src/app/(frontend)/store-app.tsx`, `src/lib/store-service.ts`):** Replaced single-page 100-item `<select>` with searchable, paginated `<RelationSelect>` and `?id=` lookup (RBAC-enforced) for exact linked record names across arbitrarily large collections. Paginated header `academic-years` loading.
+- **Low-stock alerts (`src/lib/billing.ts`, `src/lib/counter-service.ts`, `src/app/(frontend)/counter.tsx`):** Added `isLowStock()` using each product's configured `reorderLevel` (`> 0`, inclusive; variants inherit parent) instead of hardcoded `5`.
+- **POS improvements (`src/app/(frontend)/counter.tsx`):** Added trimmed, case-insensitive barcode/SKU Enter-to-add matching (`e.preventDefault()`), separate `qtyText` state so temporary empty quantity inputs do not remove cart rows, explicit `Remove` buttons, archived-item disable/hide handling, and `validateQuantities()` before review.
+- **Printing & expenses (`src/app/(frontend)/operations.tsx`):** Added `print:hidden` to `Storage & transit` and the action form, changed duplicate `'Category and description'` label to `'Description / reference'`, added review summaries before posting, and tightened `apply`/`redeem` input `max` to `min(remaining, selectedCredit.credit)`.
+- **Audit history (`src/lib/audit.ts`, `src/collections/Store.ts`):** Added optional `timestamp`, `summary`, and `changes` (`field`, `before`, `after`) fields to `store-audit` (additive schema change only; no existing records modified), normalizing relation objects to IDs, truncating >500-char strings, noting `passwordChanged: true` without storing password values, and strictly stripping passwords, tokens, salts, hashes, sessions, API keys, secrets, cookies, and authorization headers. Fixed a boolean handling defect (`Number.isFinite(true) === false`) caught by unit tests.
+- **MCP security (`src/payload.config.ts`):** Inspected `@payloadcms/plugin-mcp@4.0.0-beta.12` and confirmed `mcpPlugin({})` exposed default CRUD tools on all collections with no top-level access gate, enabled built-in OAuth, and allowed `?overrideAccess=true` in development. Configured `disabled: true`, `oauth: false`, `admins`-only fallback `access`, and explicitly disabled built-in CRUD tools on `admins`, `users`, `counter-entries`, `store-audit`, and all store master collections.
+- **Approval & closing (`src/lib/billing.ts`, `src/lib/counter-service.ts`, `src/lib/app-auth.ts`, `src/app/(frontend)/operations.tsx`):** Recorded `actorId` on new entries, enforced maker/checker separation on `approve`, `dispatch`, and `authorize` (legacy fallback to case-insensitive `cashier` name when `actorId` is absent), disabled self-created entries in approval selectors, rejected client-supplied `date`/`postingDate` backdating attempts, validated `event.date` before date formatting, enforced March 31 (`YYYY-03-31`) year-end validation in UI and ledger, and displayed `Closed through` status on Finance.
+
+## Evidence (current remediation run)
+
+| Check | Result | Boundary |
+| --- | --- | --- |
+| `pnpm add @payloadcms/db-mongodb@4.0.0-beta.12 && pnpm remove @payloadcms/figma` | **Passed** | Removed 144 Figma packages, added 23 MongoDB adapter packages; updated `pnpm-lock.yaml` |
+| `./node_modules/.bin/payload generate:importmap && ./node_modules/.bin/payload generate:types` | **Passed** | Cleaned Figma components from `importMap.js` and regenerated `src/payload-types.ts` including new `store-audit` fields |
+| `node --test tests/*.test.mjs` | **35/35 passed** | Synthetic domain/regression fixtures covering balance sheet, archival, incremental replay, audit redaction, MCP hardening, maker/checker, closing, and low-stock rules |
+| `./node_modules/.bin/tsc --noEmit` | **Passed** | Exit code 0; zero TypeScript errors |
+| `./node_modules/.bin/payload build` | **Passed (17s)** | Next.js 16.4.6 Turbopack compiled cleanly; `/` and `/_not-found` static (`○`), `/api/health`, `/store-api/[resource]`, `/admin/[[...segments]]`, `/api/[...slug]`, GraphQL, and `.well-known` dynamic (`ƒ`) |
+| Authenticated E2E / 6-role browser flows | Not run | Must be run after deploying to staging with MongoDB Atlas |
+| Live MongoDB concurrency / unique indexes | Not run | Verify Atlas unique indexes (`position`, `reference`, `requestKey`) and concurrent last-unit sales on staging |
+| Backup and restore drill | Not run | Configure Atlas M10+ backups and test restore to an isolated DB before live use |
+| Printer / PDF output samples | Not run | No physical A4/thermal printers attached |
+
+## Environment and onboarding
+
+Standalone Next.js + Payload 4 + MongoDB Atlas deployment ready for **Vercel** (`vercel.json`) or **Render** (`render.yaml`). Required runtime env vars: `DATABASE_URI`, `PAYLOAD_SECRET`, `NEXT_PUBLIC_SITE_URL`, and `NODE_ENV=production` (see `.env.example` and `DEPLOY.md`). Optional `MEDIA_DIR` supports Render Persistent Disk for uploads; Vercel requires S3/R2 cloud storage if `Media` uploads are used. Use `/admin` first-user registration to create the initial CMS `Admins` account, then create the first active `Super Admin` staff account in **School store → Users** (isolated from CMS login). Self-service forgot-password is blocked on both `admins` and `users` because no email adapter is configured. No production deployment or live data changes have been performed.
+
+## Remaining scope
+
+- Procurement: closure/rejection, zero-accepted receipts, combined supplier invoices across receipts, purchase taxes, freight and settlement of supplier credit by cash refund. Rejected and short units stay open for replacement.
+- Stock and POS: satellite physical counts, transfer cancellations/partial receipts, kit revision and grouping, atomic size exchanges and walk-in credit. Browser print/save is not server-generated PDF.
+- Finance: configurable chart, imported opening balances, complete statements, mandatory expense approval policy, recurrence, formal closing journals and controlled reopening. Current reports cover only the implemented ledger accounts. GST is additive only, not CGST/SGST/IGST or statutory invoicing. Obtain accountant approval before reliance.
+- Administration: configurable permissions, verified password recovery, in-app audit viewer, barcode generation, settings, bulk catalogue imports/exports and duplicate review, validated attachments, broader reports, monitoring and rate limiting. Persistent DB read-models/projections should replace in-process ledger scanning once transaction volume grows very large.
+
+## Required before launch
+
+1. Obtain approved isolated staging, documented managed-store guarantees and a recoverable backup. Restore separately and reconcile references, quantities, valuation and account balances. Never restore over client records for testing.
+2. Close remaining requirements or obtain explicit client scope changes. Test all six roles, account deactivation, approval, stale tabs, partial receipts/credits, duplicate requests and concurrent last-unit sales with separate authenticated clients. Follow `STORE-ERP.md`; retain evidence. Block launch on any duplicate, missing or inconsistent posting.
+3. Verify security controls, load at expected peak and retained history volume, alerting and recovery. Validate A4/thermal/PDF samples and obtain accounting, tax and client workflow sign-off.
+4. Repeat build and delivery checks. Seek separate authorization for production publishing. Code rollback does not revert ledger data; stop writes on discrepancies and reconcile before resuming.

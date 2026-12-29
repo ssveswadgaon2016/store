@@ -1,0 +1,10 @@
+{
+  "description": "Manage school store sales, uniforms, books, inventory, purchasing, student accounts, payments, and reporting in one ERP for efficient, accurate operations.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

@@ -1,0 +1,37 @@
+const paths: Record<string, string> = {
+  dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  pos: 'M3 8h18v12H3z M6 8V4h10l2 4 M3 15h18 M15 17.5h3 M7 11h1 M11 11h1',
+  sales: 'M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h8',
+  purchases: 'M3 4h2l3 12h10l3-9H6 M9 21h.01 M17 21h.01',
+  products: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 5 9-5 M12 12v9 M8 5l9 4',
+  categories: 'M4 6h6l2 2h8v12H4z M4 6V4h6l2 2h6',
+  inventory: 'M3 10l9-6 9 6v10H3z M7 20v-8h10v8 M7 16h10',
+  kits: 'M4 11h16v10H4z M3 7h18v4H3z M12 7v14 M12 7c-8 1-8-6-3-4l3 4c8 1 8-6 3-4z',
+  students: 'M2 9l10-5 10 5-10 5z M6 11v5c4 3 8 3 12 0v-5 M22 9v6',
+  people: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 5a4 4 0 0 1 0 8 M20 21v-2a4 4 0 0 0-3-4 M14 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  suppliers: 'M3 5h12v12H3z M15 9h4l3 4v4h-7 M9 17a2 2 0 1 1-4 0 M20 17a2 2 0 1 1-4 0',
+  returns: 'M4 11h12a5 5 0 0 1 0 10 M4 11l5-5 M4 11l5 5',
+  expenses: 'M4 6h16v14H4z M7 6V4h10v2 M4 11h16 M9 15h6',
+  finance: 'M3 9l9-5 9 5z M5 10v7 M10 10v7 M14 10v7 M19 10v7 M3 20h18',
+  reports: 'M4 19V5 M4 19h16 M8 16v-5 M13 16V7 M18 16v-8',
+  users: 'M12 22s7-3 7-8V6l-7-3-7 3v8c0 5 7 8 7 8z M9 12l2 2 4-4',
+  settings: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2 2 M16.4 16.4l2 2 M18.4 5.6l-2 2 M7.6 16.4l-2 2',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14 M16 16l4 4',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9 M10 21h4',
+  calendar: 'M4 6h16v15H4z M8 3v6 M16 3v6 M4 11h16',
+  chevron: 'M9 5l7 7-7 7',
+  down: 'M6 9l6 6 6-6',
+  plus: 'M12 5v14 M5 12h14',
+  arrow: 'M4 12h15 M13 6l6 6-6 6',
+  check: 'M5 12l4 4 10-10',
+  lock: 'M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3',
+  panel: 'M3 4h18v16H3z M9 4v16',
+  close: 'M6 6l12 12 M18 6L6 18',
+  info: 'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0 M12 11v5 M12 7h.01',
+  trend: 'M3 17l6-6 4 4 7-8 M15 7h5v5',
+  logout: 'M11 4H4v16h7 M9 12h12 M17 8l4 4-4 4',
+}
+export default function Icon({ name, size = 19 }: { name: string; size?: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={paths[name] ?? paths.products} /></svg>
+}
+
